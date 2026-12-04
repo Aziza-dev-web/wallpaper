@@ -1,0 +1,13 @@
+{
+  "@@locale": "ru",
+  "appTitle": "Lubboy Walls",
+  "tabHome": "Главная",
+  "tabCategories": "Категории",
+  "tabSearch": "Поиск",
+  "tabFavorites": "Избранное",
+  "tabProfile": "Профиль",
+  "setWallpaper": "Установить",
+  "homeScreen": "Главный экран",
+  "lockScreen": "Экран блокировки",
+  "bothScreens": "Оба экрана"
+}

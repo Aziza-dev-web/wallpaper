@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lubboy Walls — Admin Panel</title>
+  <style>
+    body { font-family: Inter, sans-serif; background: #0E0E12; color: #fff; max-width: 640px; margin: 40px auto; padding: 20px; }
+    .card { background: #17171F; padding: 24px; border-radius: 18px; border: 1px solid #2A2A38; }
+    input, select, button { width: 100%; padding: 12px; margin: 8px 0 14px; border-radius: 10px; border: 1px solid #333; background: #1F1F2B; color: #fff; box-sizing: border-box; }
+    button { background: linear-gradient(135deg, #7C3AED, #3B82F6); border: none; font-weight: 700; cursor: pointer; }
+    .pro-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 16px; }
+    .pro-row input { width: auto; margin: 0; }
+    #status { margin-top: 12px; color: #FFC93C; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>👑 Lubboy Walls Admin</h2>
+    <button id="loginBtn">Google orqali Admin kirish</button>
+
+    <form id="uploadForm" style="display:none;">
+      <label>Asosiy rasm (HD yoki 4K):</label>
+      <input type="file" id="fullFile" accept="image/*" required />
+
+      <label>Preview / Thumbnail (kichik hajm):</label>
+      <input type="file" id="thumbFile" accept="image/*" required />
+
+      <label>Kategoriya:</label>
+      <select id="category">
+        <option value="nature">Tabiat</option>
+        <option value="cars">Avtomobil</option>
+        <option value="anime">Anime</option>
+        <option value="minimal">Minimal</option>
+        <option value="abstract">Abstrakt</option>
+        <option value="amoled">Qorong'u / AMOLED</option>
+        <option value="cities">Shaharlar</option>
+        <option value="space">Kosmos</option>
+        <option value="animals">Hayvonlar</option>
+        <option value="sport">Sport</option>
+        <option value="motivation">Motivatsiya</option>
+      </select>
+
+      <label>Teglar (vergul bilan):</label>
+      <input type="text" id="tags" placeholder="amoled, neon, 4k, dark" required />
+
+      <label>Dominant rang (HEX):</label>
+      <input type="color" id="color" value="#7C3AED" />
+
+      <label>Muallif:</label>
+      <input type="text" id="author" value="Lubboy Studio" />
+
+      <div class="pro-row">
+        <input type="checkbox" id="isPremium" />
+        <label for="isPremium">👑 Premium (PRO) rasm sifatida belgilash</label>
+      </div>
+
+      <button type="submit">Rasmni yuklash</button>
+    </form>
+    <div id="status"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-auth.js";
+    import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js";
+    import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.0/firebase-storage.js";
+
+    const app = initializeApp({
+      apiKey: "YOUR_API_KEY",
+      authDomain: "lubboy-walls.firebaseapp.com",
+      projectId: "lubboy-walls",
+      storageBucket: "lubboy-walls.appspot.com",
+    });
+
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+
+    const loginBtn = document.getElementById("loginBtn");
+    const form = document.getElementById("uploadForm");
+    const status = document.getElementById("status");
+
+    loginBtn.onclick = async () => {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+      loginBtn.style.display = "none";
+      form.style.display = "block";
+    };
+
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      status.textContent = "Yuklanmoqda...";
+
+      const fullFile = document.getElementById("fullFile").files[0];
+      const thumbFile = document.getElementById("thumbFile").files[0];
+      const isPremium = document.getElementById("isPremium").checked;
+      const id = Date.now();
+
+      const thumbRef = ref(storage, `thumbs/${id}_${thumbFile.name}`);
+      await uploadBytes(thumbRef, thumbFile);
+      const thumbUrl = await getDownloadURL(thumbRef);
+
+      const folder = isPremium ? "private_premium" : "public_free";
+      const storagePath = `${folder}/${id}_${fullFile.name}`;
+      const fullRef = ref(storage, storagePath);
+      await uploadBytes(fullRef, fullFile);
+      const openUrl = isPremium ? null : await getDownloadURL(fullRef);
+
+      await addDoc(collection(db, "wallpapers"), {
+        url: openUrl,
+        storagePath: isPremium ? storagePath : null,
+        thumbUrl,
+        category: document.getElementById("category").value,
+        tags: document.getElementById("tags").value.split(",").map(t => t.trim().toLowerCase()),
+        dominantColor: document.getElementById("color").value,
+        author: document.getElementById("author").value,
+        isPremium,
+        isFeatured: isPremium,
+        resolution: isPremium ? "4K AMOLED" : "HD 1080p",
+        downloads: 0,
+        weeklyDownloads: 0,
+        createdAt: serverTimestamp(),
+      });
+
+      status.textContent = "Muvaffaqiyatli yuklandi!";
+      form.reset();
+    };
+  </script>
+</body>
+</html>

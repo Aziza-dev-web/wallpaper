@@ -1,0 +1,13 @@
+{
+  "@@locale": "en",
+  "appTitle": "Lubboy Walls",
+  "tabHome": "Home",
+  "tabCategories": "Categories",
+  "tabSearch": "Search",
+  "tabFavorites": "Saved",
+  "tabProfile": "Profile",
+  "setWallpaper": "Set Wallpaper",
+  "homeScreen": "Home Screen",
+  "lockScreen": "Lock Screen",
+  "bothScreens": "Both Screens"
+}
