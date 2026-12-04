@@ -1,0 +1,131 @@
+name: Build Lubboy Walls Test APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+          channel: 'stable'
+          cache: true
+
+      - name: Detect Flutter project directory
+        run: |
+          PUBSPEC_PATH=$(find . -maxdepth 3 -name "pubspec.yaml" | head -n 1)
+          if [ -z "$PUBSPEC_PATH" ]; then
+            echo "pubspec.yaml topilmadi!" >&2
+            exit 1
+          fi
+          APP_DIR=$(dirname "$PUBSPEC_PATH")
+          echo "Topilgan loyiha papkasi: $APP_DIR"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+      - name: Initialize Android Gradle wrapper & native channel
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            cp android/app/src/main/AndroidManifest.xml /tmp/AndroidManifest.xml
+          fi
+          rm -rf android
+          flutter create --platforms=android --org uz.lubboy --project-name lubboy_walls .
+          if [ -f "/tmp/AndroidManifest.xml" ]; then
+            cp /tmp/AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          fi
+
+          mkdir -p android/app/src/main/kotlin/uz/lubboy/lubboy_walls
+          cat << 'EOF' > android/app/src/main/kotlin/uz/lubboy/lubboy_walls/MainActivity.kt
+          package uz.lubboy.lubboy_walls
+
+          import android.app.WallpaperManager
+          import android.graphics.BitmapFactory
+          import android.os.Build
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+              private val channelName = "uz.lubboy.walls/wallpaper"
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+                      .setMethodCallHandler { call, result ->
+                          if (call.method == "setWallpaper") {
+                              val path = call.argument<String>("path")
+                              val flag = call.argument<Int>("flag") ?: 3
+                              if (path.isNullOrEmpty()) {
+                                  result.error("INVALID_PATH", "Rasm manzili topilmadi", null)
+                                  return@setMethodCallHandler
+                              }
+                              Thread {
+                                  try {
+                                      val bitmap = BitmapFactory.decodeFile(path)
+                                      if (bitmap == null) {
+                                          runOnUiThread {
+                                              result.error("DECODE_ERROR", "Rasmni o'qib bo'lmadi", null)
+                                          }
+                                          return@Thread
+                                      }
+                                      val wm = WallpaperManager.getInstance(applicationContext)
+                                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                          wm.setBitmap(bitmap, null, true, flag)
+                                      } else {
+                                          wm.setBitmap(bitmap)
+                                      }
+                                      runOnUiThread { result.success(true) }
+                                  } catch (e: Exception) {
+                                      runOnUiThread {
+                                          result.error("WALLPAPER_ERROR", e.message, null)
+                                      }
+                                  }
+                              }.start()
+                          } else {
+                              result.notImplemented()
+                          }
+                      }
+              }
+          }
+          EOF
+
+          python3 -c '
+          import os, re
+          for path in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if not os.path.exists(path):
+                  continue
+              txt = open(path).read()
+              if path.endswith(".kts"):
+                  txt = re.sub(r"compileSdk\s*=\s*[^\n]+", "compileSdk = 35", txt)
+                  txt = re.sub(r"minSdk\s*=\s*[^\n]+", "minSdk = 23", txt)
+                  txt = re.sub(r"targetSdk\s*=\s*[^\n]+", "targetSdk = 35", txt)
+              else:
+                  txt = re.sub(r"compileSdk(?:Version)?\s*=?\s*[^\n]+", "compileSdk 35", txt)
+                  txt = re.sub(r"minSdk(?:Version)?\s*=?\s*[^\n]+", "minSdk 23", txt)
+                  txt = re.sub(r"targetSdk(?:Version)?\s*=?\s*[^\n]+", "targetSdk 35", txt)
+              open(path, "w").write(txt)
+          '
+
+      - name: Install dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter pub get
+
+      - name: Build Test APK
+        working-directory: ${{ env.APP_DIR }}
+        run: flutter build apk --debug
+
+      - name: Upload Test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LubboyWalls-Test-APK
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-debug.apk
