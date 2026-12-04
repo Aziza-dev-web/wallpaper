@@ -34,6 +34,78 @@ jobs:
       - name: Initialize Android Gradle wrapper & native channel
         working-directory: ${{ env.APP_DIR }}
         run: |
+          mkdir -p lib/features/wallpapers/data/datasources
+          cat << 'EOF' > lib/features/wallpapers/data/datasources/demo_wallpapers_data.dart
+          import '../../../../core/constants/app_constants.dart';
+          import '../../domain/entities/wallpaper.dart';
+
+          final List<Wallpaper> demoWallpapers = _buildDemoWallpapers();
+
+          class _CategorySeed {
+            final String id;
+            final List<String> tags;
+            final String author;
+            final String proResolution;
+
+            const _CategorySeed({
+              required this.id,
+              required this.tags,
+              required this.author,
+              this.proResolution = '4K AMOLED',
+            });
+          }
+
+          const List<_CategorySeed> _categorySeeds = [
+            _CategorySeed(id: 'amoled', tags: ['amoled', 'dark', 'black', 'neon', 'battery'], author: 'Wallify Studio', proResolution: '4K AMOLED'),
+            _CategorySeed(id: 'nature', tags: ['nature', 'mountains', 'forest', 'waterfall', 'landscape'], author: 'Nature Collective', proResolution: '4K UHD'),
+            _CategorySeed(id: 'cars', tags: ['cars', 'bmw', 'supercar', 'night', 'drift'], author: 'Auto Visuals', proResolution: '4K AMOLED'),
+            _CategorySeed(id: 'anime', tags: ['anime', 'naruto', 'art', 'neon', 'cyberpunk'], author: 'Sakura Works', proResolution: '4K Art'),
+            _CategorySeed(id: 'minimal', tags: ['minimal', 'clean', 'gradient', 'pastel', 'geometric'], author: 'Minimalist Lab', proResolution: '4K Minimal'),
+            _CategorySeed(id: 'abstract', tags: ['abstract', '3d', 'neon', 'liquid', 'purple'], author: 'Wallify Studio', proResolution: '4K 3D'),
+            _CategorySeed(id: 'cities', tags: ['cities', 'night', 'urban', 'neon', 'skyline'], author: 'Urban Lens', proResolution: '4K UHD'),
+            _CategorySeed(id: 'space', tags: ['space', 'cosmos', 'galaxy', 'nebula', 'planets'], author: 'Deep Space Art', proResolution: '4K AMOLED'),
+            _CategorySeed(id: 'animals', tags: ['animals', 'wildlife', 'lion', 'wolf', 'nature'], author: 'Wild Earth', proResolution: '4K UHD'),
+            _CategorySeed(id: 'sport', tags: ['sport', 'football', 'gym', 'fitness', 'energy'], author: 'Sport Frame', proResolution: '4K UHD'),
+            _CategorySeed(id: 'motivation', tags: ['motivation', 'quotes', 'dark', 'focus', 'minimal'], author: 'Focus Daily', proResolution: '4K AMOLED'),
+          ];
+
+          List<Wallpaper> _buildDemoWallpapers() {
+            const perCategory = 15;
+            final colors = AppConstants.filterColorHexes;
+            final baseDate = DateTime(2026, 12, 5);
+            final result = <Wallpaper>[];
+
+            var idx = 0;
+            for (var i = 1; i <= perCategory; i++) {
+              for (var cIdx = 0; cIdx < _categorySeeds.length; cIdx++) {
+                final seed = _categorySeeds[cIdx];
+                final isPro = idx % 3 == 0;
+                final color = colors[(idx + cIdx) % colors.length];
+                final resolutionSuffix = isPro ? '1440/3040' : '1080/2400';
+
+                result.add(
+                  Wallpaper(
+                    id: 'demo_${seed.id}_$i',
+                    url: 'https://picsum.photos/seed/wallify_${seed.id}_$i/$resolutionSuffix',
+                    thumbUrl: 'https://picsum.photos/seed/wallify_${seed.id}_$i/540/960',
+                    category: seed.id,
+                    tags: [...seed.tags, isPro ? '4k' : 'hd'],
+                    isPremium: isPro,
+                    downloads: 24500 - (idx * 115) + ((cIdx * 83) % 400),
+                    createdAt: baseDate.subtract(Duration(hours: idx * 3)),
+                    dominantColor: color,
+                    resolution: isPro ? seed.proResolution : 'HD 1080p',
+                    author: seed.author,
+                  ),
+                );
+                idx++;
+              }
+            }
+
+            return result;
+          }
+          EOF
+
           python3 -c '
           import os, re
           replacements = [
