@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+android/key.properties
+android/*.jks
+android/app/google-services.json
+firebase/functions/node_modules/
+firebase/functions/lib/
